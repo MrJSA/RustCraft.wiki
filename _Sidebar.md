@@ -6,6 +6,7 @@
 - [[Backups]]
 
 **Running the shop**
+- [[Admin Overview]]
 - [[Updates]]
 - [[Domains]]
 - [[Restoring a Backup]]

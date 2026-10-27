@@ -11,6 +11,7 @@ with automatic HTTPS, automatic backups and one-click updates from the admin.
 
 ## Running the shop
 
+- **[[Admin Overview]]** — the sections and tabs of the admin, reviews, newsletter and withdrawals
 - **[[Updates]]** — install new releases from the admin
 - **[[Domains]]** — change the shop or admin address later
 - **[[Restoring a Backup]]** — after a server crash, a move to a new server, or to go back to an earlier state

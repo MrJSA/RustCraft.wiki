@@ -1,6 +1,8 @@
 After the [[Installation]], work through these steps once, in this order. All settings are in the admin
 (`https://admin.example.com`) under **Settings**; every step saves with its own *Save* button.
 
+New to the admin? **[[Admin Overview]]** shows where everything is.
+
 Plan about an hour. At the end you place a test order to check that everything works together.
 
 ---
@@ -131,6 +133,9 @@ VAT note and shipping link next to prices, privacy policy link, limits for digit
 Every option is explained on the page.
 
 **Storefront & Design → Cookie Consent** sets up the cookie banner.
+
+Optional features such as **product reviews** and the **newsletter** are switched on in **Settings → Shop Features & Legal**;
+how to use them is described in [[Admin Overview]].
 
 ---
 
