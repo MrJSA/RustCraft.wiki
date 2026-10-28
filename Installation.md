@@ -6,6 +6,8 @@ This guide installs the shop on a Linux server (Ubuntu 22.04/24.04 or Debian 12)
 
 Replace `example.com` with your own domain throughout.
 
+> Prefer **Podman** over Docker? See **[[Installation with Podman]]** (with Caddy as reverse proxy).
+
 ## 1. Requirements
 
 | | Minimum |

@@ -5,7 +5,7 @@ with automatic HTTPS, automatic backups and one-click updates from the admin.
 
 ## Getting started
 
-1. **[[Installation]]** — put the shop on your own server (about 30 minutes)
+1. **[[Installation]]** — put the shop on your own server (about 30 minutes), or **[[Installation with Podman]]**
 2. **[[First Steps]]** — shop name, legal texts, email, payment providers, admin users
 3. **[[Backups]]** — switch on automatic backups to GitHub (5 minutes, do it right away)
 
@@ -13,11 +13,16 @@ with automatic HTTPS, automatic backups and one-click updates from the admin.
 
 - **[[Admin Overview]]** — the sections and tabs of the admin, reviews, newsletter and withdrawals
 - **[[Updates]]** — install new releases from the admin
+- **[[Release Channels]]** — stable for live shops, beta to test new features early
 - **[[Domains]]** — change the shop or admin address later
 - **[[Restoring a Backup]]** — after a server crash, a move to a new server, or to go back to an earlier state
 - **[[Own Reverse Proxy]]** — use nginx, Apache, Caddy or Traefik instead of the built-in HTTPS proxy
 - **[[Troubleshooting]]** — when something does not work
 - **[[Security]]** — what to keep private and how the updater works
+
+## Bugs and ideas
+
+Please read **[[Reporting Issues]]** before you open an issue or suggest a feature: search the existing issues first.
 
 ## What you need
 
