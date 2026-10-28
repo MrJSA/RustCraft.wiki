@@ -12,6 +12,7 @@ The shop follows the **stable** channel by default. To test new features early o
 
 ```bash
 cd /opt/rustwebshop
+mkdir -p backups
 docker compose exec -T db pg_dump -U shop_user shop_db > backups/manual-$(date +%F).sql
 git fetch --tags && git checkout "$(git tag -l 'v*' | grep -v -- -beta | sort -V | tail -1)"
 docker compose up -d --build

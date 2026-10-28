@@ -66,6 +66,57 @@ sudo docker-compose version   # prints v2.29.7
 
 > On other wiki pages, where a command says `docker compose …`, use **`sudo docker-compose …`** instead.
 
+### Firewall: let containers use Podman's DNS
+
+The shop's containers find each other by name (the backend connects to `db`). Podman answers these names with a small DNS
+server (aardvark-dns) that runs **on the server itself**, on the gateway of each container network (e.g. `10.89.0.1`).
+A firewall that denies incoming traffic (`ufw default deny incoming`, the usual setup) also blocks the containers from asking
+it: the backend cannot find the database and restarts endlessly. Unlike Docker, Podman does not open this by itself.
+
+**ufw** (Ubuntu / Debian), even if you only enable ufw later. Allow DNS, and only DNS, from Podman's networks
+(`podman+` matches all of them: `podman0`, `podman1`, …):
+
+```bash
+sudo ufw allow in on podman+ to any port 53 comment 'Podman container DNS'
+```
+
+Nothing becomes reachable from the internet: `podman+` are internal interfaces, not the public network card.
+
+**firewalld** (Fedora / RHEL): usually nothing to do. Only if the test below fails:
+
+```bash
+sudo firewall-cmd --permanent --zone=trusted --add-source=10.89.0.0/16
+sudo firewall-cmd --reload
+```
+
+### Check container DNS and internet access
+
+Two throw-away containers on a test network, like the shop uses: one must find the other by name and reach the internet
+(the build downloads packages).
+
+```bash
+sudo podman network create dnstest
+sudo podman run -d --name dnstest-a --network dnstest docker.io/library/alpine:3.20 sleep 120
+sudo podman run --rm --network dnstest docker.io/library/alpine:3.20 \
+  sh -c 'nslookup dnstest-a >/dev/null && echo "container DNS OK"; wget -q --spider https://github.com && echo "internet OK"'
+sudo podman rm -f dnstest-a
+sudo podman network rm dnstest
+```
+
+Both `container DNS OK` and `internet OK` must be printed.
+
+- **`container DNS OK` missing:** the firewall rule above is missing (`sudo ufw status | grep 53`), or the network backend is
+  not `netavark` (`sudo podman info --format '{{.Host.NetworkBackend}}'`).
+- **`internet OK` missing** (hangs, `bad address`, `timed out`): ufw blocks container traffic to the internet. Allow it and
+  run the test again:
+
+  ```bash
+  sudo ufw default allow routed
+  sudo ufw reload
+  ```
+
+  This only lets containers connect *out*; the shop's ports still listen on `127.0.0.1` only.
+
 ## 4. Download the shop
 
 ```bash
@@ -101,6 +152,10 @@ COMPOSE_PROFILES=
 PUBLISH_ADDR=127.0.0.1
 ```
 
+> **Another website on this server already uses port 8080?** Add `STOREFRONT_PORT=8090` (any free port) and use
+> `127.0.0.1:8090` instead of `127.0.0.1:8080` in the Caddyfile and the checks below. `ADMIN_PORT` (4000) can be changed the
+> same way; the backend additionally listens on `127.0.0.1:8081`.
+
 Podman needs two adjustments that Docker does not. Create `/opt/rustwebshop/docker-compose.override.yml` (it is not part of
 the repository, so updates never touch it):
 
@@ -128,6 +183,12 @@ sudo DOCKER_BUILDKIT=0 docker-compose up -d --build   # first build takes 5–15
 sudo docker-compose ps                                 # all services "running"/"healthy"
 sudo docker-compose logs backend | grep "Initial admin"   # one-time admin password
 ```
+
+`repo-move` is a one-time helper that has already finished, so `ps` does not list it.
+
+No `Initial admin` line? The backend may still be starting: wait 30 seconds and try again. Still nothing? Run
+`sudo docker-compose logs --tail 20 backend`. If it says `Failed to connect to PostgreSQL … pool timed out`, the backend
+cannot resolve `db`: add the firewall rule from step 3, then `sudo docker-compose restart backend`.
 
 Check locally that both answer before you set up Caddy:
 
@@ -193,7 +254,8 @@ sudo firewall-cmd --permanent --add-service=http --add-service=https --add-servi
 sudo firewall-cmd --reload
 ```
 
-Do **not** open 8080, 4000 or 8081.
+Do **not** open 8080, 4000 or 8081. Keep the Podman DNS rule from step 3: ufw rules are only added, never replaced, so the
+commands above leave it in place.
 
 ## Updates
 
@@ -204,6 +266,7 @@ If an update from the admin fails while building, update manually:
 
 ```bash
 cd /opt/rustwebshop
+sudo mkdir -p backups
 sudo docker-compose exec -T db pg_dump -U shop_user shop_db | sudo tee backups/manual-$(date +%F).sql > /dev/null
 sudo git fetch --tags && sudo git checkout "$(sudo git tag -l 'v*' | grep -v -- -beta | sort -V | tail -1)"
 sudo DOCKER_BUILDKIT=0 docker-compose up -d --build
@@ -211,7 +274,8 @@ sudo DOCKER_BUILDKIT=0 docker-compose up -d --build
 
 ## Domains
 
-*Settings → System & Updates → Domains* is meant for the built-in proxy. With Caddy on the server, change the domains in
+**Do not use** *Settings → System & Updates → Domains* in the admin: it is meant for the built-in proxy and would start it,
+which then fights with the server's Caddy over ports 80/443. With Caddy on the server, change the domains in
 `/etc/caddy/Caddyfile` and in `SHOP_PUBLIC_URL` / `ADMIN_PUBLIC_URL` in `.env`, then:
 
 ```bash
@@ -223,8 +287,13 @@ cd /opt/rustwebshop && sudo docker-compose up -d
 
 | Problem | Check |
 |---|---|
+| Backend restarts endlessly with `Failed to connect to PostgreSQL … pool timed out`, no `Initial admin` line | The firewall blocks container DNS: add the rule from step 3, then `sudo docker-compose restart backend` |
+| Services cannot reach each other (`name not resolved`, `bad address 'db'`) | First the firewall rule from step 3 (`sudo ufw status \| grep 53`). Then `sudo podman info --format '{{.Host.NetworkBackend}}'` must print `netavark` and `aardvark-dns` must be installed; afterwards `sudo docker-compose down && sudo docker-compose up -d` |
+| Build fails downloading packages (`npm`, `cargo`, `apk`) | Containers cannot reach the internet: see the test in step 3 (`ufw default allow routed`) |
+| Build stops with `Killed` or `signal: 9` | Out of memory: add swap (see [[Installation#1-requirements]]), then start again |
+| `address already in use` on 8080 or 4000 | Another service uses the port: set `STOREFRONT_PORT` / `ADMIN_PORT` in `.env` (step 5) |
+| `502 Bad Gateway` | The shop is not running: `sudo docker-compose ps`, `curl -sI http://127.0.0.1:8080` |
 | `short-name ... did not resolve` | The registries file from step 3 is missing |
-| Services cannot reach each other (`backend: name not resolved`) | `podman info --format '{{.Host.NetworkBackend}}'` must print `netavark`, and `aardvark-dns` must be installed |
 | "Updater not reachable" or permission denied on `docker.sock` | `ls -l /run/docker.sock` must point to `/run/podman/podman.sock`; `systemctl status podman.socket` |
 | Build fails with a BuildKit/buildx error | Start with `DOCKER_BUILDKIT=0` and keep the override file from step 5 |
 | Shop gone after a reboot | `sudo systemctl enable podman-restart.service` |

@@ -1,7 +1,9 @@
 Use this instead of the built-in HTTPS proxy when the server already runs nginx, Apache, Caddy or Traefik.
 
 Keep `COMPOSE_PROFILES` empty and `PUBLISH_ADDR=127.0.0.1` in `.env`; the shop listens on `127.0.0.1:8080`, the admin on `127.0.0.1:4000`.
-`SHOP_PUBLIC_URL` / `ADMIN_PUBLIC_URL` must be the exact public URLs.
+`SHOP_PUBLIC_URL` / `ADMIN_PUBLIC_URL` must be the exact public URLs. Port 8080 or 4000 already taken (e.g. by a website on the same
+server)? Set `STOREFRONT_PORT` / `ADMIN_PORT` in `.env` and use those ports below. Change domains later on the server (see [[Domains]]),
+not in the admin.
 
 ## nginx
 
