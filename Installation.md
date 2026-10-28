@@ -53,6 +53,12 @@ cd /opt/rustwebshop
 git checkout "$(git describe --tags --abbrev=0 2>/dev/null || echo master)"   # newest release
 ```
 
+> **Why "rustwebshop" and not "RustCraft"?** RustCraft used to be called *rustwebshop*. The old name stays as the folder
+> name and as the stack name in `docker-compose.yml` (`name: rustwebshop`), so containers, networks and volumes are called
+> `rustwebshop-…` / `rustwebshop_…` (e.g. `rustwebshop_pgdata` for the database). That is intended: renaming the stack would make
+> existing installations start with new, empty volumes, i.e. without their database and uploads. Do not change the name in
+> `docker-compose.yml`; the updater refuses to update an installation with local code changes.
+
 ## 5. Configure
 
 ```bash
