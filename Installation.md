@@ -33,7 +33,14 @@ shop.example.com    A    203.0.113.10
 admin.example.com   A    203.0.113.10
 ```
 
-(Add `AAAA` records too if the server has IPv6.) Wait until `ping shop.example.com` shows your server IP.
+If the server has IPv6, add an `AAAA` record for each of the two names as well. Hosting panels often show only the network
+(e.g. `2001:db8:4f2a:91c0::/64`), which is not an address. The server's own address is somewhere in that network and can't be
+guessed (it may end in `::1` or in a long suffix like `2001:db8:4f2a:91c0:5c3e:a7ff:fe12:8b4d`). Look it up on the server with
+`ip -6 addr show scope global`: the address after `inet6`, without `/64`. No `inet6` line means no IPv6 yet, so skip the AAAA records.
+
+A wrong AAAA record breaks HTTPS for every visitor with IPv6. Before saving, check from another machine with `ping6 <address>`.
+
+Wait until `ping shop.example.com` shows your server IP.
 
 ## 3. Install Docker and git
 
