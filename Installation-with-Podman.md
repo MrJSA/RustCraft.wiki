@@ -133,24 +133,44 @@ sudo git checkout "$(sudo git tag -l 'v*' | grep -v -- -beta | sort -V | tail -1
 
 ## 5. Configure
 
+These commands create `.env` and fill in everything for this setup, including a **random database password**, so you
+don't have to edit it by hand. Replace the two domains:
+
 ```bash
+cd /opt/rustwebshop
 sudo cp .env.example .env
 sudo chmod 600 .env
-sudo nano .env
+sudo sed -i \
+  -e "s|^DB_PASSWORD=.*|DB_PASSWORD=$(openssl rand -hex 24)|" \
+  -e "s|^SHOP_PUBLIC_URL=.*|SHOP_PUBLIC_URL=https://shop.example.com|" \
+  -e "s|^ADMIN_PUBLIC_URL=.*|ADMIN_PUBLIC_URL=https://admin.example.com|" \
+  -e "s|^COMPOSE_PROFILES=.*|COMPOSE_PROFILES=|" \
+  -e "s|^PUBLISH_ADDR=.*|PUBLISH_ADDR=127.0.0.1|" \
+  -e "s|^UPDATE_REQUIRE_SIGNED=.*|UPDATE_REQUIRE_SIGNED=true|" \
+  -e "s|^NO_NEW_PRIVILEGES=.*|NO_NEW_PRIVILEGES=false|" \
+  .env
+sudo grep -E '^(DB_PASSWORD|SHOP_PUBLIC_URL|ADMIN_PUBLIC_URL|COMPOSE_PROFILES|PUBLISH_ADDR|UPDATE_REQUIRE_SIGNED|NO_NEW_PRIVILEGES)=' .env
 ```
 
-Set at least:
+The output must look like this (the password is a different random string):
 
 ```ini
-DB_PASSWORD=<output of: openssl rand -hex 24>
-
+DB_PASSWORD=3f9c…48 random characters…
 SHOP_PUBLIC_URL=https://shop.example.com
 ADMIN_PUBLIC_URL=https://admin.example.com
-
-# Caddy runs on the server itself: no built-in proxy, the shop ports only listen locally
 COMPOSE_PROFILES=
 PUBLISH_ADDR=127.0.0.1
+UPDATE_REQUIRE_SIGNED=true
+NO_NEW_PRIVILEGES=false
 ```
+
+| Setting | Why |
+|---|---|
+| `DB_PASSWORD` | The database takes it on the very first start and keeps it. **Don't** run `cp .env.example .env` again later: it would overwrite the password and the shop could no longer open its database. |
+| `COMPOSE_PROFILES=` (empty) | Don't start the shop's built-in proxy: Caddy on the server owns ports 80/443. |
+| `PUBLISH_ADDR=127.0.0.1` | Shop and admin are only reachable through Caddy, never directly from the internet. |
+| `UPDATE_REQUIRE_SIGNED=true` | Updates are only installed when the release is signed by the RustCraft release key (see [[Updates]]). |
+| `NO_NEW_PRIVILEGES=false` | **Must stay `false` with Podman.** On systems with AppArmor (Debian, Ubuntu) Podman then blocks every signal between processes inside a container: PostgreSQL does not start and the shop stays offline. The containers are protected anyway (non-root users, dropped capabilities, AppArmor). |
 
 > **Another website on this server already uses port 8080?** Add `STOREFRONT_PORT=8090` (any free port) and use
 > `127.0.0.1:8090` instead of `127.0.0.1:8080` in the Caddyfile and the checks below. `ADMIN_PORT` (4000) can be changed the
@@ -180,11 +200,17 @@ YAML
 ```bash
 cd /opt/rustwebshop
 sudo DOCKER_BUILDKIT=0 docker-compose up -d --build   # first build takes 5–15 minutes
-sudo docker-compose ps                                 # all services "running"/"healthy"
+sudo podman ps                                         # db and backend "(healthy)", the others "Up"
 sudo docker-compose logs backend | grep "Initial admin"   # one-time admin password
+sudo docker-compose logs backend | grep -i security       # must print nothing
 ```
 
-`repo-move` is a one-time helper that has already finished, so `ps` does not list it.
+`repo-move` is a one-time helper that has already finished, so `ps` does not list it. `sudo docker-compose ps` works too,
+but only `sudo podman ps` shows `(healthy)`.
+
+> **Health checks need systemd.** The backend only starts once the database reports *healthy*, and Podman runs these
+> checks through systemd timers. On a normal server that is always the case. `db` stays at `(starting)` forever only
+> where Podman runs without systemd (e.g. inside another container).
 
 No `Initial admin` line? The backend may still be starting: wait 30 seconds and try again. Still nothing? Run
 `sudo docker-compose logs --tail 20 backend`. If it says `Failed to connect to PostgreSQL … pool timed out`, the backend
@@ -260,7 +286,25 @@ commands above leave it in place.
 ## Updates
 
 *Settings → System & Updates* works the same as with Docker (see [[Updates]] and [[Release Channels]]). The updater controls
-Podman through the socket from step 3.
+Podman through the socket from step 3. During the update the admin is briefly unreachable ("This page isn't working") while
+its own container is replaced; follow the progress on the server with `sudo docker-compose logs --tail 20 updater`.
+
+The updater never rebuilds itself. When release notes ask you to rebuild it:
+
+```bash
+cd /opt/rustwebshop
+sudo DOCKER_BUILDKIT=0 docker-compose up -d --build updater
+```
+
+**Shop offline after an update** (`sudo docker-compose ps` lists only `db` and `updater`, the others are *Created*):
+don't start anything while the updater is still working (`sudo docker-compose logs --tail 5 updater`). When it has
+finished, the code is back on the previous version. Start that version again:
+
+```bash
+cd /opt/rustwebshop
+cat VERSION                                     # the version that is checked out now
+sudo DOCKER_BUILDKIT=0 docker-compose up -d --build
+```
 
 If an update from the admin fails while building, update manually:
 
@@ -274,8 +318,8 @@ sudo DOCKER_BUILDKIT=0 docker-compose up -d --build
 
 ## Domains
 
-**Do not use** *Settings → System & Updates → Domains* in the admin: it is meant for the built-in proxy and would start it,
-which then fights with the server's Caddy over ports 80/443. With Caddy on the server, change the domains in
+**Do not use** *Settings → System & Updates → Domains* in the admin: it is meant for the built-in proxy and would start it
+(`COMPOSE_PROFILES=proxy`), which then fights with the server's Caddy over ports 80/443. With Caddy on the server, change the domains in
 `/etc/caddy/Caddyfile` and in `SHOP_PUBLIC_URL` / `ADMIN_PUBLIC_URL` in `.env`, then:
 
 ```bash
@@ -298,6 +342,9 @@ cd /opt/rustwebshop && sudo docker-compose up -d
 | Build fails with a BuildKit/buildx error | Start with `DOCKER_BUILDKIT=0` and keep the override file from step 5 |
 | Shop gone after a reboot | `sudo systemctl enable podman-restart.service` |
 | No certificate | DNS points to the server? Ports 80/443 open? `journalctl -u caddy -e` |
+| `db` stays *unhealthy*, `sudo podman exec rustwebshop-db-1 pg_isready` says `no response`, update leaves the shop offline | `NO_NEW_PRIVILEGES=true` with AppArmor: `sudo journalctl -k \| grep 'apparmor="DENIED"'` shows `operation="signal"`. Set `NO_NEW_PRIVILEGES=false` in `.env` (default since 1.7.1), then `sudo DOCKER_BUILDKIT=0 docker-compose up -d --build` |
+| `cannot listen on the UDP port: listen udp4 :443: bind: address already in use` | The shop's built-in proxy tries to start next to the server's Caddy: `COMPOSE_PROFILES=proxy` in `.env` (often set by the admin's *Domains* button). Set `COMPOSE_PROFILES=` (empty) and run `sudo podman rm -f rustwebshop-proxy-1` |
+| `StopSignal SIGTERM failed to stop container rustwebshop-backend-1 in 10 seconds, resorting to SIGKILL` | Harmless: the backend is stopped after 10 seconds instead of at once. Fixed in a later release |
 
 Everything else: [[Troubleshooting]].
 

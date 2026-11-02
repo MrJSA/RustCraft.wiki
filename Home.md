@@ -26,6 +26,6 @@ Please read **[[Reporting Issues]]** before you open an issue or suggest a featu
 
 ## What you need
 
-- A Linux server (Ubuntu 22.04/24.04 or Debian 12) with 2 GB RAM
+- A Linux server (Ubuntu 22.04/24.04, Debian 12 or 13) with 2 GB RAM, with Docker or Podman
 - Two (sub)domains, e.g. `shop.example.com` and `admin.example.com`
 - No programming knowledge — every step is copy and paste

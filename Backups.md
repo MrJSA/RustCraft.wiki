@@ -114,14 +114,19 @@ See **[[Restoring a Backup]]**.
 
 ## Manual backups on the server
 
-Manual backups on the server:
+Manual backups on the server (in `/opt/rustwebshop`; the files contain customer data, so only root may read them):
 
 ```bash
+sudo mkdir -p backups && sudo chmod 700 backups
 # Database
-docker compose exec -T db pg_dump -U shop_user shop_db | gzip > backups/shop-$(date +%F).sql.gz
+sudo docker compose exec -T db pg_dump -U shop_user shop_db | gzip | sudo tee backups/shop-$(date +%F).sql.gz > /dev/null
 # Uploaded images and files
-docker run --rm -v rustwebshop_uploads_data:/data -v "$PWD/backups":/out alpine tar czf /out/uploads-$(date +%F).tar.gz -C /data .
+sudo docker run --rm -v rustwebshop_uploads_data:/data -v "$PWD/backups":/out alpine tar czf /out/uploads-$(date +%F).tar.gz -C /data .
+sudo chmod 600 backups/*
 ```
+
+(With Podman: `sudo docker-compose` and `sudo podman run` instead.) The updater also saves the database to
+`backups/pre-update-….sql` before every update and keeps the last 10.
 
 Restore a database dump:
 

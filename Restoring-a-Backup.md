@@ -21,6 +21,10 @@ The shop downloads the backup, checks it and loads it. This takes from a few sec
 size. The database restore is all-or-nothing: if anything goes wrong, the shop's data stays exactly as it was and the
 error is shown. Afterwards the shop restarts by itself and the admin takes you to the login page.
 
+The restore only runs the SQL of the backup. A file that contains other commands for the database program (`psql`), which
+could start programs on the server, is refused with an error and nothing is changed. Still, a backup is loaded with full
+rights on the database: **only restore backups you made yourself.**
+
 Instead of picking a backup on GitHub you can also upload a downloaded `shop-backup-….zip` file there (up to 50 MB).
 
 **Restoring into a test or local copy?** Tick **Switch automatic backups off after restoring**, so the copy does not
@@ -51,8 +55,9 @@ docker compose stop backend storefront admin
 docker compose exec -T db psql -v ON_ERROR_STOP=1 --single-transaction -U shop_user -d shop_db < restore/database.sql
 docker compose start backend storefront admin
 
-# Copy the uploaded images and files back
+# Copy the uploaded images and files back; they must belong to the backend's user (uid 10001)
 docker compose cp restore/uploads/. backend:/app/uploads/
+docker compose exec -u 0 backend chown -R 10001:10001 /app/uploads
 
 # Clean up
 rm -rf restore shop-backup-20261025-020000.zip

@@ -1,4 +1,4 @@
-This guide installs the shop on a Linux server (Ubuntu 22.04/24.04 or Debian 12) with Docker. At the end you have:
+This guide installs the shop on a Linux server (Ubuntu 22.04/24.04, Debian 12 or 13) with Docker. At the end you have:
 
 - the **shop** at `https://shop.example.com`
 - the **admin dashboard** at `https://admin.example.com`
@@ -68,16 +68,32 @@ git checkout "$(git describe --tags --abbrev=0 2>/dev/null || echo master)"   # 
 
 ## 5. Configure
 
+Create `.env`, readable only by you, with a **random database password** and **signed updates** switched on:
+
 ```bash
 cp .env.example .env
+chmod 600 .env
+sed -i -e "s|^DB_PASSWORD=.*|DB_PASSWORD=$(openssl rand -hex 24)|" \
+       -e "s|^UPDATE_REQUIRE_SIGNED=.*|UPDATE_REQUIRE_SIGNED=true|" \
+       -e "s|^NO_NEW_PRIVILEGES=.*|NO_NEW_PRIVILEGES=true|" .env
+grep -E '^(DB_PASSWORD|UPDATE_REQUIRE_SIGNED|NO_NEW_PRIVILEGES)=' .env
 nano .env
 ```
 
-Set at least:
+The `grep` must show a 48-character random password, `UPDATE_REQUIRE_SIGNED=true` and `NO_NEW_PRIVILEGES=true`.
+
+> **Do this before the first start.** The database takes its password on the very first `docker compose up` and keeps it.
+> Changing it later also needs a command inside the database (see [[Troubleshooting]]). The backend warns in its log
+> (`SECURITY: the database password is a published default …`) if the password from `.env.example` or a short one is used.
+
+| Setting | Why |
+|---|---|
+| `UPDATE_REQUIRE_SIGNED=true` | Updates are only installed when the release is signed by the RustCraft release key (see [[Updates]]) |
+| `NO_NEW_PRIVILEGES=true` | No program inside the containers can gain privileges through setuid binaries. Works with Docker; with **Podman** leave it `false` (see [[Installation with Podman]]) |
+
+Then, in `nano`, set at least:
 
 ```ini
-DB_PASSWORD=<output of: openssl rand -hex 24>
-
 SHOP_PUBLIC_URL=https://shop.example.com
 ADMIN_PUBLIC_URL=https://admin.example.com
 
@@ -98,8 +114,11 @@ PUBLISH_ADDR=127.0.0.1
 
 ```bash
 docker compose up -d --build        # first build takes 5–15 minutes
-docker compose ps                   # all services should be "running"/"healthy"
+docker compose ps                   # db and backend "healthy", the others "running"
+docker compose logs backend | grep -i security   # must print nothing
 ```
+
+`docker compose ps` also lists `repo-move` as finished: it is a one-time helper and that is correct.
 
 Get the initial admin password (shown once):
 
@@ -120,6 +139,14 @@ sudo ufw enable
 ```
 
 Do **not** open 8080/4000/8081 — with `PUBLISH_ADDR=127.0.0.1` they only listen locally anyway.
+
+## 8. What the installation protects by default
+
+- The **database** is on its own internal network: only the backend can reach it, and it has no internet access.
+- **Backend, storefront and admin run without root rights** and with all unneeded capabilities removed. Log files are limited in size.
+- **Updates** are only installed when signed with the release key, are backed up first, and are rolled back automatically
+  if the shop does not come back healthy (see [[Updates]]).
+- More in [[Security]].
 
 ## Next
 
