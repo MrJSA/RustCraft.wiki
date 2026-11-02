@@ -60,6 +60,8 @@ Keep it in your password manager: you need it again to restore a backup on a new
 ### Step 3 — Create your encryption key (on your own computer)
 
 The admin shows the same steps under **Settings → Export & Backups → Encryption → How do I get a key?**
+**Detailed guide** with every command for Windows, macOS and Linux, keeping the key safe, restores, a second emergency
+key and what to do if it is lost: **[[Backup Encryption]]**.
 
 1. Install **age** (free, open source, nothing to sign up for):
 

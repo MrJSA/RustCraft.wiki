@@ -161,7 +161,7 @@ Add an email address to accounts that should receive alerts.
 
 ## 9. Backups
 
-**Settings → Export & Backups** — switch on automatic, encrypted backups to a private GitHub repository. You create the
+**Settings → Export & Backups** — switch on automatic, encrypted backups to a private GitHub repository (key: [[Backup Encryption]]). You create the
 encryption key on your own computer; the shop only gets its public part. This takes about 10 minutes and is
 described step by step in **[[Backups]]**. Do it now, before the first real order.
 

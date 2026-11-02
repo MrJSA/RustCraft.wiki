@@ -5,6 +5,7 @@
 - [[Installation with Podman]]
 - [[First Steps]]
 - [[Backups]]
+- [[Backup Encryption]]
 
 **Running the shop**
 - [[Admin Overview]]
