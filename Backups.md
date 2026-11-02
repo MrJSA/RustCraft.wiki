@@ -97,13 +97,21 @@ The admin shows the same steps under **Settings → Export & Backups → Encrypt
 6. **Encryption → Your public key:** paste the `Public key: age1…` line from Step 3 (the whole line is fine; the shop picks
    out the key and shows *1 public key recognized*). If you paste the private key by mistake, the field is cleared at once
    and **nothing is sent**.
-7. Click **Test the key**. A small file `backup-key-test.txt.age` is downloaded. Open it on your computer:
+7. Click **Test the key**. A small file `backup-key-test.txt.age` is downloaded. Open it on your computer, in your
+   downloads folder, with the **full path** to your key file:
 
    ```bash
-   age -d -i shop-backup-key.txt backup-key-test.txt.age
+   # Windows (PowerShell)
+   cd $HOME\Downloads
+   age -d -i C:\path\to\shop-backup-key.txt backup-key-test.txt.age
+
+   # macOS / Linux
+   cd ~/Downloads
+   age -d -i /path/to/shop-backup-key.txt backup-key-test.txt.age
    ```
 
-   It prints **It works!** → your private key opens the backups. `no identity matched any of the recipients` means the
+   It prints **It works!** → your private key opens the backups. `failed to open file` means age can't find the key file
+   at that path. `no identity matched any of the recipients` means the
    public key in the admin does not belong to this key file.
 8. Choose **how often**:
    - **Daily** — every night (recommended for shops with daily orders)
