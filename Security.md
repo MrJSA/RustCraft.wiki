@@ -8,8 +8,9 @@
   reverse proxy serves the domains: ports published by Docker or Podman bypass ufw.
 - Restrict the admin domain further (VPN, IP allow-list or HTTP basic auth) if only a few people need it
   (examples in [[Installation with Podman#7-caddy-as-reverse-proxy]] and [[Own Reverse Proxy]]).
-- **Backups** contain customer data, password hashes and your payment/email keys: keep the backup repository private and turn
-  on two-factor authentication for your GitHub account (see [[Backups]]).
+- **Backups** contain customer data, password hashes and your payment/email keys. They are encrypted to your age public key;
+  keep the **private key** in two places off the server (see [[Backups]]). Keep the backup repository private anyway and turn
+  on two-factor authentication for your GitHub account.
 - Only **restore backups you made yourself** (see [[Restoring a Backup]]).
 
 ## What the shop does by itself
@@ -21,6 +22,20 @@
   capabilities dropped that they don't need. Log files are limited to 10 MB per file.
 - `NO_NEW_PRIVILEGES=true` additionally stops programs from gaining privileges through setuid binaries. Recommended with
   Docker; leave it `false` with Podman on AppArmor systems (Debian, Ubuntu), where it stops PostgreSQL from starting.
+
+**Logins and forms**
+- Limits per visitor IP: 10 failed admin logins and 10 failed customer logins per 15 minutes; account registrations,
+  password resets, verification e-mails and newsletter sign-ups are limited per hour. IPv6 visitors count per /64 network.
+- Failed logins on one account add a short, growing pause (1, 2, 4 … up to 60 seconds) instead of locking the account, so
+  nobody can lock you out of your admin account by guessing wrong on purpose.
+- Password checks (bcrypt) run on a few CPU cores at most, so a login flood can't slow down the whole server.
+- The visitor IP comes from `X-Forwarded-For` only behind a reverse proxy on the same server (`PUBLISH_ADDR=127.0.0.1`);
+  with the ports open to the network it is taken from the connection, because the header could be forged. `TRUST_PROXY`
+  in `.env` overrides this (see [[Own Reverse Proxy]]).
+
+**Backups**
+- Encrypted with [age](https://age-encryption.org) before they leave the server; only your private key opens them. Without
+  a public key no backup is uploaded at all (see [[Backups]]).
 
 **Database**
 - Every database migration runs in one transaction: a failing update can never leave a half-changed database.

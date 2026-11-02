@@ -15,7 +15,9 @@ With **Podman**, write `sudo docker-compose …` where this page says `docker co
 | "Updater not reachable" | `docker compose ps updater`; the updater needs `/var/run/docker.sock` |
 | Update refused: `not signed by a trusted key` | See [[Updates#when-something-goes-wrong]] |
 | Backend log: `Permission denied` on `uploads` | Files copied in by hand belong to root: `docker compose exec -u 0 backend chown -R 10001:10001 /app/uploads` |
-| Backup errors | See the error table under [[Backups#is-it-working]] |
+| Backup errors, *No age public key is set* | See the error table under [[Backups#is-it-working]] |
+| *Too many attempts from your network. Please try again in …* for **everyone** | All visitors seem to come from one IP: the reverse proxy's. Behind a proxy on the same server set `PUBLISH_ADDR=127.0.0.1`; with a proxy on another machine set `TRUST_PROXY=true` (see [[Own Reverse Proxy]]). Then `docker compose up -d` |
+| *Too many failed attempts for this account. Please wait N seconds* | Several wrong passwords in a row: wait the shown seconds, then log in normally. The account is not locked |
 | `StopSignal SIGTERM failed to stop container …-backend-1 in 10 seconds` | Harmless: the backend is stopped after 10 seconds instead of at once. Fixed in a later release |
 | Containers, networks and volumes are called `rustwebshop…`, not `rustcraft…` | Intended: the stack keeps its old name so existing data stays in place, see [[Installation#4-download-the-shop]] |
 

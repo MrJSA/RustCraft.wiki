@@ -7,7 +7,7 @@ with automatic HTTPS, automatic backups and one-click updates from the admin.
 
 1. **[[Installation]]** — put the shop on your own server (about 30 minutes), or **[[Installation with Podman]]**
 2. **[[First Steps]]** — shop name, legal texts, email, payment providers, admin users
-3. **[[Backups]]** — switch on automatic backups to GitHub (5 minutes, do it right away)
+3. **[[Backups]]** — switch on automatic, encrypted backups to GitHub (10 minutes, do it right away)
 
 ## Running the shop
 

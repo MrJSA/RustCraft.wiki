@@ -14,8 +14,11 @@ in the admin — all settings come back with the backup.
 2. Go to **Settings → Export & Backups** → **Restore a Backup**.
 3. Enter your backup repository and its access token (on the existing server the saved ones are used — leave the fields empty)
    and click **Show backups**.
-4. Select the backup you want (normally the newest, at the top).
-5. Tick **I understand that all current data of this shop is replaced by the backup** and click **Restore selected backup**.
+4. Select the backup you want (normally the newest, at the top). Encrypted backups are marked 🔒 *encrypted*.
+5. **Encrypted backup:** under **Private key of the backups**, choose your key file (`shop-backup-key.txt`) or paste its
+   `AGE-SECRET-KEY-1…` line. The key is only used for this restore: it is sent in the request itself (never in the address
+   or a header), held in memory, and neither saved nor logged.
+6. Tick **I understand that all current data of this shop is replaced by the backup** and click **Restore selected backup**.
 
 The shop downloads the backup, checks it and loads it. This takes from a few seconds to a few minutes, depending on the
 size. The database restore is all-or-nothing: if anything goes wrong, the shop's data stays exactly as it was and the
@@ -25,7 +28,14 @@ The restore only runs the SQL of the backup. A file that contains other commands
 could start programs on the server, is refused with an error and nothing is changed. Still, a backup is loaded with full
 rights on the database: **only restore backups you made yourself.**
 
-Instead of picking a backup on GitHub you can also upload a downloaded `shop-backup-….zip` file there (up to 50 MB).
+Instead of picking a backup on GitHub you can also upload a downloaded `shop-backup-….zip.age` (or an older unencrypted
+`shop-backup-….zip`) file there (up to 50 MB), together with the private key.
+
+| Message | What to do |
+|---|---|
+| *This backup is encrypted. Enter the private key …* | Choose your key file or paste the `AGE-SECRET-KEY-1…` line. |
+| *This private key does not belong to a public key the backup was encrypted with* | Wrong key file, e.g. an old one. Backups made before a key change need the old private key. |
+| *This is not an age private key* | You entered the public key (`age1…`). Restoring needs the private key from the same key file. |
 
 **Restoring into a test or local copy?** Tick **Switch automatic backups off after restoring**, so the copy does not
 write its own backups into the repository of your live shop.
@@ -41,9 +51,16 @@ A backup made with a **newer** shop version is refused with a message — update
 
 ### Restoring on the command line
 
-Only needed if the admin cannot be reached. Download the `shop-backup-….zip` file from your backup repository
-(→ **Releases** → *Assets*), copy it into the shop folder on the server (e.g. `scp shop-backup-20261025-020000.zip user@your-server:/opt/rustwebshop/`)
-and run there:
+Only needed if the admin cannot be reached. Download the backup file from your backup repository (→ **Releases** →
+*Assets*) and, **on your own computer**, decrypt it with your private key (so the key never goes to the server):
+
+```bash
+age -d -i shop-backup-key.txt -o shop-backup-20261025-020000.zip shop-backup-20261025-020000.zip.age
+```
+
+(Older unencrypted `.zip` backups need no decryption.) Copy the `.zip` into the shop folder on the server
+(e.g. `scp shop-backup-20261025-020000.zip user@your-server:/opt/rustwebshop/`), delete the decrypted copy on your computer,
+and run on the server:
 
 ```bash
 cd /opt/rustwebshop
